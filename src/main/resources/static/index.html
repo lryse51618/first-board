@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<!--
+  한국외대 글로벌캠퍼스 익명 게시판 - 프론트엔드 (HTML + CSS + JavaScript 한 파일)
+
+  사용 방법
+  1. 이 파일을 스프링 프로젝트의 src/main/resources/static/index.html 로 넣어요.
+  2. 서버를 실행하고 브라우저에서 http://localhost:8080 으로 접속해요.
+     (스프링 부트는 static 폴더의 index.html을 첫 화면으로 자동으로 보여줘요)
+  3. 이 페이지와 API가 같은 서버에서 나오기 때문에 API 주소는 "/articles"처럼 짧게(상대경로) 써도 돼요.
+-->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>한국외대 글로벌캠퍼스 익명 게시판</title>
+
+  <!--
+    Pretendard 글꼴을 CDN에서 불러와요.
+    불러오지 못하면(인터넷 연결이 없는 등) 아래 CSS의 font-family 순서에 따라 system-ui(기기 기본 글꼴)가 쓰여요.
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+
+  <style>
+    /* =====================================================================
+       0. 디자인 값 모음
+          색, 모서리, 그림자를 변수로 모아 뒀어요. 자바의 상수(static final)처럼
+          여기 값만 바꾸면 페이지 전체에 반영돼요. (쓰는 법: var(--primary))
+       ===================================================================== */
+    :root {
+      --primary: #1B3A6B;        /* 메인 남색(한국외대 색). #003876으로 바꿔도 잘 어울려요 */
+      --primary-hover: #142D54;  /* 버튼에 마우스를 올렸을 때: 살짝 더 어두운 남색 */
+      --bg: #F5F6F8;             /* 페이지 배경: 아주 연한 회색 */
+      --card: #FFFFFF;           /* 카드 배경: 흰색 */
+      --gray: #F2F4F6;           /* 보조 버튼, 입력칸 배경 */
+      --gray-hover: #E5E8EB;     /* 보조 버튼에 마우스를 올렸을 때 */
+      --text-strong: #191F28;    /* 제목 글씨 */
+      --text: #333D4B;           /* 본문 글씨 */
+      --text-sub: #4E5968;       /* 설명 글씨 */
+      --text-weak: #6B7684;      /* 날짜처럼 흐린 글씨 */
+      --danger: #D63A44;         /* 에러 문구 */
+      --radius: 16px;            /* 카드 모서리 */
+      --radius-sm: 12px;         /* 버튼, 입력칸 모서리 */
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04); /* 아주 옅은 그림자 */
+    }
+
+    /* =====================================================================
+       1. 기본 설정
+       ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; } /* 너비를 계산할 때 padding까지 포함 */
+
+    /* hidden 속성이 붙은 요소는 무조건 숨겨요. JS에서 "요소.hidden = true"로 화면을 숨기고 보여줘요. */
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, BlinkMacSystemFont,
+        "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      word-break: keep-all;       /* 한국어가 단어 중간에서 줄바꿈되지 않게 */
+      overflow-wrap: break-word;  /* 단, 한 줄보다 긴 단어(링크 등)는 넘치지 않게 끊어요 */
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent; /* 휴대폰에서 누를 때 생기는 파란 깜빡임 제거 */
+    }
+
+    button, input, textarea { font: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    /* 키보드(Tab)로 이동할 때 지금 위치를 옅은 남색 테두리로 보여줘요 */
+    :focus-visible { outline: 3px solid rgba(27, 58, 107, 0.35); outline-offset: 2px; }
+
+    /* 콘텐츠를 최대 600px 너비로 가운데 정렬 */
+    .container { max-width: 600px; margin: 0 auto; padding: 0 20px 96px; }
+
+    /* =====================================================================
+       2. 상단 헤더
+       ===================================================================== */
+    .header { padding: 48px 0 32px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .header-title {
+      margin: 14px 0 0;
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+      color: var(--text-strong);
+      text-wrap: balance; /* 두 줄이 되면 줄 길이를 비슷하게 맞춰요 */
+    }
+    .header-desc { margin: 8px 0 0; font-size: 15px; color: var(--text-sub); text-wrap: pretty; }
+
+    /* =====================================================================
+       3. 공통: 카드와 버튼
+       ===================================================================== */
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 52px;
+      padding: 0 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn-small { height: 40px; padding: 0 16px; font-size: 15px; }
+    .btn-primary { background: var(--primary); color: #fff; }        /* 주 버튼: 남색 + 흰 글씨 */
+    .btn-secondary { background: var(--gray); color: var(--text); }  /* 보조 버튼: 회색 + 진한 글씨 */
+    .btn:disabled { opacity: 0.5; cursor: default; }
+
+    /* 마우스를 쓰는 기기에서만 호버 효과를 줘요. (휴대폰에서 누른 색이 남아 있는 현상 방지) */
+    @media (hover: hover) {
+      .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+      .btn-secondary:hover:not(:disabled) { background: var(--gray-hover); }
+      .article-card:hover { background: #FAFBFC; }
+      .back-link:hover { background: #EBEDF0; }
+    }
+
+    /* 버튼 두 개를 같은 너비로 나란히. 회색 보조 버튼이 배경에 묻히지 않도록 흰 카드 안에 둬요. */
+    .actions { display: flex; gap: 8px; }
+    .actions .btn { flex: 1; }
+
+    /* =====================================================================
+       4. 목록 화면
+       ===================================================================== */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-strong); }
+    .count { margin-left: 6px; color: var(--primary); }
+
+    .article-list { display: flex; flex-direction: column; gap: 12px; }
+    .article-card { display: flex; align-items: center; gap: 16px; padding: 20px 22px; }
+    .article-card-text { flex: 1; min-width: 0; }
+    .article-card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--text-strong);
+      overflow-wrap: anywhere;
+      /* 제목이 길면 두 줄까지만 보여주고 나머지는 … 처리 */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+    .article-card-date { margin: 6px 0 0; font-size: 14px; color: var(--text-weak); }
+    /* 카드 오른쪽 화살표(›)를 CSS 테두리로 그려요 */
+    .article-card::after {
+      content: "";
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      margin-right: 4px;
+      border-top: 2px solid #B0B8C1;
+      border-right: 2px solid #B0B8C1;
+      transform: rotate(45deg);
+    }
+
+    /* 불러오는 중 / 글 없음 / 에러를 보여주는 안내 상자 */
+    .state-card { padding: 56px 24px; text-align: center; }
+    .state-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--text-strong); }
+    .state-desc { margin: 6px 0 0; font-size: 15px; color: var(--text-sub); }
+    .state-desc:empty { display: none; } /* 설명이 없으면 자리도 차지하지 않게 */
+
+    /* =====================================================================
+       5. 상세 화면
+       ===================================================================== */
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin: 0 0 12px -8px;
+      padding: 6px 10px 6px 4px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+    .detail-card { padding: 28px 24px 32px; }
+    .detail-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+      color: var(--text-strong);
+      overflow-wrap: anywhere;
+    }
+    .detail-date { margin: 8px 0 0; font-size: 14px; color: var(--text-weak); }
+    .detail-content {
+      margin: 28px 0 0;
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-wrap;    /* 작성할 때 넣은 줄바꿈을 그대로 보여줘요 */
+      overflow-wrap: anywhere;
+    }
+    .detail-card .actions { margin-top: 36px; }
+
+    /* =====================================================================
+       6. 글쓰기·수정 폼
+       ===================================================================== */
+    .page-title { margin: 0 0 16px; font-size: 22px; font-weight: 700; color: var(--text-strong); }
+    .form-card { display: flex; flex-direction: column; gap: 22px; padding: 24px; }
+    .label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--text-sub); }
+    .input {
+      display: block;
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--gray);
+      font-size: 16px; /* 16px보다 작으면 아이폰에서 입력할 때 화면이 저절로 확대돼요 */
+      color: var(--text-strong);
+    }
+    .input::placeholder { color: #8B95A1; }
+    .input:focus { outline: none; background: #fff; box-shadow: inset 0 0 0 2px var(--primary); }
+    .textarea { min-height: 220px; resize: vertical; line-height: 1.7; }
+    .hint { margin: 8px 0 0; font-size: 13px; color: var(--text-weak); }
+    .error { margin: 0; font-size: 14px; font-weight: 600; color: var(--danger); }
+    .form-card .actions { margin-top: 6px; }
+
+    /* =====================================================================
+       7. 비밀번호 입력창 (<dialog>)
+       ===================================================================== */
+    .dialog {
+      width: calc(100% - 40px);
+      max-width: 400px;
+      padding: 0;
+      border: none;
+      border-radius: 20px;
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    }
+    .dialog::backdrop { background: rgba(0, 0, 0, 0.45); } /* 창 뒤를 어둡게 */
+    .dialog-inner { padding: 28px 24px 24px; }
+    .dialog-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--text-strong); }
+    .dialog-desc { margin: 8px 0 20px; font-size: 15px; color: var(--text-sub); }
+    .dialog .error { margin-top: 10px; }
+    .dialog .actions { margin-top: 24px; }
+
+    /* =====================================================================
+       8. 토스트 알림 (아래쪽에 잠깐 떴다 사라지는 안내)
+       ===================================================================== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 32px;
+      z-index: 10;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 40px);
+      padding: 14px 20px;
+      border-radius: var(--radius-sm);
+      background: rgba(25, 31, 40, 0.92);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       9. 휴대폰처럼 좁은 화면(480px 이하)에서는 여백과 글씨를 조금 줄여요
+       ===================================================================== */
+    @media (max-width: 480px) {
+      .header { padding: 36px 0 24px; }
+      .header-title { font-size: 23px; }
+      .article-card { padding: 18px 20px; }
+      .detail-card { padding: 24px 20px 28px; }
+      .detail-title { font-size: 20px; }
+      .form-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ===== 상단 제목 (어느 화면에서나 항상 보여요. 누르면 목록으로) ===== -->
+    <header class="header">
+      <span class="badge">HUFS</span>
+      <h1 class="header-title"><a href="#/">한국외대 글로벌캠퍼스 익명 게시판</a></h1>
+      <p class="header-desc">로그인 없이, 비밀번호만 정하면 누구나 글을 쓸 수 있어요.</p>
+    </header>
+
+    <main>
+      <!-- ===== 화면 1: 글 목록 ===== -->
+      <section id="list-view">
+        <div class="section-head">
+          <h2 class="section-title">전체 글<span id="article-count" class="count"></span></h2>
+          <a href="#/write" class="btn btn-primary btn-small">글쓰기</a>
+        </div>
+        <!-- 불러오는 중 / 글 없음 / 에러 안내 -->
+        <div id="list-state" class="card state-card" hidden>
+          <p class="state-title"></p>
+          <p class="state-desc"></p>
+        </div>
+        <!-- 글 카드들은 자바스크립트가 여기에 채워 넣어요 -->
+        <div id="article-list" class="article-list"></div>
+      </section>
+
+      <!-- ===== 화면 2: 글쓰기 / 수정 (같은 폼을 함께 써요) ===== -->
+      <section id="form-view" hidden>
+        <h2 id="form-heading" class="page-title">새 글 쓰기</h2>
+        <!-- novalidate: 브라우저 기본 검사 대신 아래 자바스크립트에서 직접 빈칸을 검사해요 -->
+        <form id="article-form" class="card form-card" novalidate>
+          <div>
+            <label for="title-input" class="label">제목</label>
+            <input id="title-input" class="input" type="text" maxlength="100" placeholder="제목을 입력해 주세요" />
+          </div>
+          <div>
+            <label for="content-input" class="label">내용</label>
+            <textarea id="content-input" class="input textarea" placeholder="자유롭게 이야기를 남겨 보세요"></textarea>
+          </div>
+          <!-- 비밀번호 칸은 '새 글 쓰기'에서만 보여요. 수정할 때는 비밀번호 입력창으로 따로 물어봐요. -->
+          <div id="password-field">
+            <label for="password-input" class="label">비밀번호</label>
+            <input id="password-input" class="input" type="password" autocomplete="new-password" placeholder="수정·삭제할 때 쓸 비밀번호" />
+            <p class="hint">글을 고치거나 지울 때 필요해요. 꼭 기억해 두세요.</p>
+          </div>
+          <p id="form-error" class="error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="button" id="cancel-button" class="btn btn-secondary">취소</button>
+            <button type="submit" id="submit-button" class="btn btn-primary">등록하기</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ===== 화면 3: 글 상세 ===== -->
+      <section id="detail-view" hidden>
+        <a href="#/" class="back-link">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          목록으로
+        </a>
+        <div id="detail-state" class="card state-card" hidden>
+          <p class="state-title"></p>
+          <p class="state-desc"></p>
+        </div>
+        <article id="detail-body" class="card detail-card" hidden>
+          <h2 id="detail-title" class="detail-title"></h2>
+          <p id="detail-date" class="detail-date"></p>
+          <p id="detail-content" class="detail-content"></p>
+          <div class="actions">
+            <button type="button" id="delete-button" class="btn btn-secondary">삭제</button>
+            <button type="button" id="edit-button" class="btn btn-primary">수정</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===== 비밀번호 입력창: 수정·삭제할 때 화면 위에 떠요 ===== -->
+  <dialog id="password-dialog" class="dialog" aria-labelledby="dialog-title">
+    <form id="password-form" class="dialog-inner" novalidate>
+      <h2 id="dialog-title" class="dialog-title"></h2>
+      <p id="dialog-desc" class="dialog-desc"></p>
+      <input id="dialog-password" class="input" type="password" autocomplete="off" placeholder="비밀번호" aria-label="비밀번호" />
+      <p id="dialog-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="dialog-cancel" class="btn btn-secondary">취소</button>
+        <button type="submit" id="dialog-confirm" class="btn btn-primary">확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== 토스트 알림 ===== -->
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script>
+    // =====================================================================
+    // 자바스크립트 구성
+    //   1. 화면 요소 찾아 두기
+    //   2. 백엔드 API 호출   ← 스프링 컨트롤러와 통신하는 부분
+    //   3. 도우미 함수 (날짜 바꾸기, 화면 전환, 알림 등)
+    //   4. 화면 그리기 (목록 / 상세 / 글쓰기·수정)
+    //   5. 비밀번호 입력창
+    //   6. 버튼·폼 이벤트 연결
+    //   7. 라우터(주소 → 화면 선택) + 시작
+    // =====================================================================
+
+    // ---------------------------------------------------------------------
+    // 1. 화면 요소 찾아 두기
+    //    document.getElementById('아이디'): HTML에서 id가 같은 태그를 가져와요.
+    //    자주 쓰는 요소를 변수에 담아 두면 매번 다시 찾지 않아도 돼요.
+    // ---------------------------------------------------------------------
+    const listView = document.getElementById('list-view');
+    const formView = document.getElementById('form-view');
+    const detailView = document.getElementById('detail-view');
+
+    const articleList = document.getElementById('article-list');
+    const articleCount = document.getElementById('article-count');
+    const listState = document.getElementById('list-state');
+
+    const articleForm = document.getElementById('article-form');
+    const formHeading = document.getElementById('form-heading');
+    const titleInput = document.getElementById('title-input');
+    const contentInput = document.getElementById('content-input');
+    const passwordField = document.getElementById('password-field');
+    const passwordInput = document.getElementById('password-input');
+    const formError = document.getElementById('form-error');
+    const cancelButton = document.getElementById('cancel-button');
+    const submitButton = document.getElementById('submit-button');
+
+    const detailState = document.getElementById('detail-state');
+    const detailBody = document.getElementById('detail-body');
+    const detailTitle = document.getElementById('detail-title');
+    const detailDate = document.getElementById('detail-date');
+    const detailContent = document.getElementById('detail-content');
+    const editButton = document.getElementById('edit-button');
+    const deleteButton = document.getElementById('delete-button');
+
+    const passwordDialog = document.getElementById('password-dialog');
+    const passwordForm = document.getElementById('password-form');
+    const dialogTitle = document.getElementById('dialog-title');
+    const dialogDesc = document.getElementById('dialog-desc');
+    const dialogPassword = document.getElementById('dialog-password');
+    const dialogError = document.getElementById('dialog-error');
+    const dialogCancel = document.getElementById('dialog-cancel');
+    const dialogConfirm = document.getElementById('dialog-confirm');
+
+    const toast = document.getElementById('toast');
+
+    let currentArticleId = null; // 상세 화면에서 보고 있는 글의 id (수정·삭제할 때 사용)
+    let editingId = null;        // 폼에서 수정 중인 글의 id. null이면 '새 글 쓰기'
+
+    // ---------------------------------------------------------------------
+    // 2. 백엔드 API 호출
+    //    아래 함수 하나가 스프링 컨트롤러의 메서드(@GetMapping, @PostMapping ...) 하나에 대응돼요.
+    // ---------------------------------------------------------------------
+
+    // 모든 요청이 거쳐 가는 공통 함수예요.
+    //   method: 'GET', 'POST', 'PUT', 'DELETE'
+    //   url:    요청 주소 (예: '/articles/1')
+    //   body:   보낼 데이터(자바스크립트 객체). 없으면 생략
+    // 성공하면 서버가 보낸 JSON을 자바스크립트 객체로 바꿔서 돌려주고,
+    // 실패하면 자바처럼 예외(Error)를 던져요(throw). 부르는 쪽에서 try-catch로 잡으면 돼요.
+    // async 함수 안에서는 await로 "응답이 올 때까지 기다렸다가 다음 줄 실행"을 할 수 있어요.
+    async function request(method, url, body) {
+      const options = { method: method, headers: {} };
+
+      // 보낼 데이터가 있으면 JSON 문자열로 바꿔서 요청 본문(body)에 담아요.
+      // 스프링의 @RequestBody가 이 JSON을 자바 객체(DTO)로 바꿔 줘요.
+      if (body !== undefined) {
+        options.headers['Content-Type'] = 'application/json'; // "JSON을 보내요"라고 서버에 알림
+        options.body = JSON.stringify(body);                  // 객체 → JSON 문자열
+      }
+
+      let response;
+      try {
+        // fetch(): 서버에 HTTP 요청을 보내는 브라우저 기본 함수 (Postman으로 보내는 걸 코드로 하는 것)
+        response = await fetch(url, options);
+      } catch (e) {
+        // 서버가 꺼져 있는 등 응답 자체를 못 받으면 여기로 와요.
+        const error = new Error('서버에 연결할 수 없어요. 서버가 켜져 있는지 확인해 주세요.');
+        error.status = 0; // 0 = 연결 실패라는 표시로 써요
+        throw error;
+      }
+
+      // response.ok: 상태 코드가 200~299면 true, 404·500 같은 에러면 false
+      if (!response.ok) {
+        const error = new Error('요청이 실패했어요. (상태 코드 ' + response.status + ')');
+        error.status = response.status;
+        throw error;
+      }
+
+      // 응답이 JSON일 때만 읽어서 자바스크립트 객체로 바꿔요.
+      // (삭제처럼 본문 없이 200만 돌려주는 경우도 있어서 먼저 확인해요)
+      const contentType = response.headers.get('Content-Type') || '';
+      if (contentType.includes('application/json')) {
+        return response.json();
+      }
+      return null;
+    }
+
+    // GET /articles : 글 목록 → 글 객체 배열
+    function getArticles() {
+      return request('GET', '/articles');
+    }
+
+    // GET /articles/{id} : 글 상세 → 글 객체 1개
+    function getArticle(id) {
+      return request('GET', '/articles/' + id);
+    }
+
+    // POST /articles : 글 등록 → 등록된 글 객체(id 포함)
+    function createArticle(title, content, password) {
+      return request('POST', '/articles', { title: title, content: content, password: password });
+    }
+
+    // PUT /articles/{id} : 글 수정 (비밀번호가 틀리면 서버가 500 에러)
+    function updateArticle(id, title, content, password) {
+      return request('PUT', '/articles/' + id, { title: title, content: content, password: password });
+    }
+
+    // DELETE /articles/{id} : 글 삭제. 비밀번호를 본문에 담아 보내요. (틀리면 500 에러)
+    function deleteArticle(id, password) {
+      return request('DELETE', '/articles/' + id, { password: password });
+    }
+
+    // ---------------------------------------------------------------------
+    // 3. 도우미 함수
+    // ---------------------------------------------------------------------
+
+    // "2026-11-30T14:35:18" → "2026.11.30 14:35"
+    // 스프링의 LocalDateTime은 이런 문자열로 와요. new Date()로 바꾸면 시간대 때문에
+    // 시각이 달라질 수 있어서, 글자를 직접 잘라서 만들어요.
+    function formatDate(createdAt) {
+      if (!createdAt) return '';
+      const parts = String(createdAt).split('T');  // ["2026-11-30", "14:35:18"]
+      const date = parts[0].replaceAll('-', '.');  // "2026.11.30"
+      const time = (parts[1] || '').slice(0, 5);   // "14:35" (앞 5글자만)
+      return (date + ' ' + time).trim();
+    }
+
+    // 화면 전환: 이름이 맞는 화면 하나만 보여주고 나머지는 숨겨요.
+    function showView(name) {
+      listView.hidden = name !== 'list';
+      formView.hidden = name !== 'form';
+      detailView.hidden = name !== 'detail';
+      window.scrollTo(0, 0); // 화면이 바뀌면 맨 위로
+    }
+
+    // 안내 상자(불러오는 중 / 글 없음 / 에러)에 문구를 넣고 보여줘요.
+    function showState(box, title, description) {
+      box.querySelector('.state-title').textContent = title;
+      box.querySelector('.state-desc').textContent = description || '';
+      box.hidden = false;
+    }
+
+    // 에러를 보고 사용자에게 보여줄 문구를 골라요.
+    // 서버 연결 실패면 그 안내를, 아니면 화면마다 정한 기본 문구를 써요.
+    function errorMessage(error, defaultMessage) {
+      return error.status === 0 ? error.message : defaultMessage;
+    }
+
+    // 폼 아래에 빨간 에러 문구를 보여주고, 문제가 있는 입력칸으로 커서를 옮겨요.
+    function showFormError(message, inputToFocus) {
+      formError.textContent = message;
+      formError.hidden = false;
+      if (inputToFocus) inputToFocus.focus();
+    }
+
+    // 아래쪽에 토스트 알림을 2초 동안 보여줘요.
+    let toastTimer = null;
+    function showToast(message) {
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(toastTimer); // 이전 알림의 타이머가 남아 있으면 취소
+      toastTimer = setTimeout(function () {
+        toast.hidden = true;
+      }, 2000);
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. 화면 그리기
+    // ---------------------------------------------------------------------
+
+    // 글 1개를 카드(<a> 태그)로 만들어요. 누르면 주소가 #/articles/{id}로 바뀌어 상세 화면이 열려요.
+    // ※ 사용자가 쓴 글은 반드시 textContent로 넣어요. innerHTML로 넣으면 누군가 제목에
+    //   <script> 같은 코드를 써서 다른 사람 브라우저에서 실행시킬 수 있어요. (XSS 공격)
+    function createArticleCard(article) {
+      const card = document.createElement('a');
+      card.className = 'card article-card';
+      card.href = '#/articles/' + article.id;
+
+      const textBox = document.createElement('div');
+      textBox.className = 'article-card-text';
+
+      const title = document.createElement('p');
+      title.className = 'article-card-title';
+      title.textContent = article.title;
+
+      const date = document.createElement('p');
+      date.className = 'article-card-date';
+      date.textContent = formatDate(article.createdAt);
+
+      textBox.append(title, date);
+      card.append(textBox);
+      return card; // password는 카드에 넣지 않아요
+    }
+
+    // 4-1. 목록 화면
+    async function renderList() {
+      showView('list');
+      articleList.replaceChildren(); // 이전에 그린 카드 모두 지우기
+      articleCount.textContent = '';
+      showState(listState, '글을 불러오는 중이에요');
+
+      try {
+        const articles = await getArticles();
+        articleCount.textContent = articles.length;
+
+        if (articles.length === 0) {
+          showState(listState, '아직 작성된 글이 없어요', '첫 번째 글을 남겨 보세요.');
+          return;
+        }
+
+        listState.hidden = true;
+        // 최신 글이 위로 오도록 id가 큰 순서로 정렬해요. (자바의 Comparator와 같은 역할)
+        // 백엔드에서 정렬해서 보내 줘도 돼요.
+        articles.sort(function (a, b) {
+          return b.id - a.id;
+        });
+        // 자바의 for (Article article : articles) 와 같아요.
+        for (const article of articles) {
+          articleList.append(createArticleCard(article));
+        }
+      } catch (error) {
+        showState(listState, '글 목록을 불러오지 못했어요', errorMessage(error, '잠시 후 다시 시도해 주세요.'));
+      }
+    }
+
+    // 4-2. 상세 화면
+    async function renderDetail(id) {
+      showView('detail');
+      currentArticleId = id;
+      detailBody.hidden = true;
+      showState(detailState, '글을 불러오는 중이에요');
+
+      try {
+        const article = await getArticle(id);
+
+        detailTitle.textContent = article.title;
+        detailDate.textContent = formatDate(article.createdAt);
+        detailContent.textContent = article.content;
+        // ※ 응답에 article.password도 들어 있지만, 화면 어디에도 넣지 않아요.
+
+        detailState.hidden = true;
+        detailBody.hidden = false;
+      } catch (error) {
+        showState(detailState, '글을 불러오지 못했어요', errorMessage(error, '삭제되었거나 없는 글일 수 있어요.'));
+      }
+    }
+
+    // 4-3. 글쓰기 화면
+    function renderWriteForm() {
+      showView('form');
+      editingId = null;                    // null = 새 글 쓰기
+      formHeading.textContent = '새 글 쓰기';
+      submitButton.textContent = '등록하기';
+      passwordField.hidden = false;        // 새 글은 여기서 비밀번호를 정해요
+      articleForm.reset();                 // 입력칸 모두 비우기
+      formError.hidden = true;
+      titleInput.focus();
+    }
+
+    // 4-4. 수정 화면 (글쓰기와 같은 폼을 재사용해요)
+    async function renderEditForm(id) {
+      showView('form');
+      editingId = id;                      // 값이 있음 = 이 글을 수정
+      formHeading.textContent = '글 수정하기';
+      submitButton.textContent = '수정하기';
+      passwordField.hidden = true;         // 비밀번호는 '수정하기'를 누를 때 입력창으로 물어봐요
+      articleForm.reset();
+      formError.hidden = true;
+
+      try {
+        // 원래 글을 불러와서 입력칸에 미리 채워 둬요.
+        const article = await getArticle(id);
+        titleInput.value = article.title;
+        contentInput.value = article.content;
+      } catch (error) {
+        showFormError(errorMessage(error, '글을 불러오지 못했어요. 목록에서 다시 시도해 주세요.'));
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. 비밀번호 입력창 (수정·삭제에서 함께 써요)
+    //    <dialog> 태그: showModal()로 열면 화면 위에 뜨고 뒤가 어두워져요. close()로 닫아요.
+    // ---------------------------------------------------------------------
+    let onPasswordConfirm = null; // '확인'을 눌렀을 때 실행할 함수 (창을 열 때마다 바뀌어요)
+
+    // 창을 열 때 제목, 설명, 버튼 글자, 그리고 "확인을 누르면 할 일"을 함수로 넘겨받아요.
+    // (자바로 치면 실행할 동작을 람다로 넘기는 것과 비슷해요)
+    function openPasswordDialog(settings) {
+      dialogTitle.textContent = settings.title;
+      dialogDesc.textContent = settings.description;
+      dialogConfirm.textContent = settings.confirmText;
+      dialogPassword.value = '';
+      dialogError.hidden = true;
+      onPasswordConfirm = settings.onConfirm;
+      passwordDialog.showModal();
+      dialogPassword.focus();
+    }
+
+    function showDialogError(message) {
+      dialogError.textContent = message;
+      dialogError.hidden = false;
+    }
+
+    // 비밀번호 입력창에서 '확인'(또는 엔터)을 눌렀을 때
+    passwordForm.addEventListener('submit', async function (event) {
+      event.preventDefault(); // 폼 기본 동작(페이지 새로고침) 막기
+      const password = dialogPassword.value;
+      if (password === '') {
+        showDialogError('비밀번호를 입력해 주세요.');
+        return;
+      }
+
+      dialogConfirm.disabled = true; // 응답이 올 때까지 버튼을 잠가서 중복 요청 방지
+      try {
+        await onPasswordConfirm(password); // 수정 또는 삭제 요청 실행
+        passwordDialog.close();            // 성공하면 창 닫기
+      } catch (error) {
+        // 응답 상태가 200번대가 아니면 여기로 와요.
+        // 지금 백엔드는 비밀번호가 틀리면 500을 보내므로 "비밀번호가 틀렸습니다"로 안내해요.
+        showDialogError(errorMessage(error, '비밀번호가 틀렸습니다.'));
+        dialogPassword.select(); // 입력한 글자를 전체 선택해서 바로 다시 입력할 수 있게
+      } finally {
+        dialogConfirm.disabled = false;
+      }
+    });
+
+    dialogCancel.addEventListener('click', function () {
+      passwordDialog.close();
+    });
+
+    // 창 바깥의 어두운 부분을 누르면 닫기
+    passwordDialog.addEventListener('click', function (event) {
+      if (event.target === passwordDialog) passwordDialog.close();
+    });
+
+    // ---------------------------------------------------------------------
+    // 6. 버튼·폼 이벤트 연결
+    //    addEventListener('이벤트', 함수): 그 일이 일어나면 함수를 실행해요.
+    // ---------------------------------------------------------------------
+
+    // 글쓰기·수정 폼에서 '등록하기' / '수정하기'를 눌렀을 때
+    articleForm.addEventListener('submit', async function (event) {
+      // 폼의 기본 동작(페이지를 새로고침하며 전송)을 막고, 아래에서 fetch로 직접 보내요.
+      event.preventDefault();
+      formError.hidden = true;
+
+      const title = titleInput.value.trim();     // trim(): 앞뒤 공백 제거
+      const content = contentInput.value.trim();
+
+      // 서버에 보내기 전에 빈칸부터 확인해요.
+      if (title === '') {
+        showFormError('제목을 입력해 주세요.', titleInput);
+        return;
+      }
+      if (content === '') {
+        showFormError('내용을 입력해 주세요.', contentInput);
+        return;
+      }
+
+      if (editingId === null) {
+        // ----- 새 글 등록 -----
+        const password = passwordInput.value;
+        if (password === '') {
+          showFormError('비밀번호를 입력해 주세요.', passwordInput);
+          return;
+        }
+
+        submitButton.disabled = true; // 여러 번 눌러서 같은 글이 중복 등록되는 것 방지
+        try {
+          const saved = await createArticle(title, content, password);
+          showToast('글을 등록했어요');
+          // 방금 쓴 글의 상세 화면으로 이동해요.
+          // location.replace: 뒤로가기를 눌렀을 때 다시 글쓰기 폼이 나오지 않도록 방문 기록을 바꿔치기해요.
+          location.replace(saved && saved.id ? '#/articles/' + saved.id : '#/');
+        } catch (error) {
+          // 내용이 길 때만 실패한다면 엔티티의 content 컬럼 길이(JPA 문자열 기본 255자)를 확인해 보세요.
+          showFormError(errorMessage(error, '글을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        } finally {
+          submitButton.disabled = false; // 성공하든 실패하든 버튼 다시 풀기
+        }
+      } else {
+        // ----- 기존 글 수정 -----
+        // 비밀번호 창을 띄워요. 사용자가 '수정하기'를 누르면 onConfirm 함수가 입력한 비밀번호로 실행돼요.
+        const id = editingId;
+        openPasswordDialog({
+          title: '비밀번호를 입력해 주세요',
+          description: '글을 쓸 때 정한 비밀번호가 맞으면 수정돼요.',
+          confirmText: '수정하기',
+          onConfirm: async function (password) {
+            await updateArticle(id, title, content, password);
+            showToast('글을 수정했어요');
+            location.hash = '#/articles/' + id; // 수정된 글의 상세 화면으로
+          }
+        });
+      }
+    });
+
+    // 폼의 '취소': 수정 중이었으면 그 글로, 새 글 쓰기였으면 목록으로 돌아가요.
+    cancelButton.addEventListener('click', function () {
+      location.hash = editingId === null ? '#/' : '#/articles/' + editingId;
+    });
+
+    // 상세 화면의 '수정': 수정 폼으로 이동
+    editButton.addEventListener('click', function () {
+      location.hash = '#/articles/' + currentArticleId + '/edit';
+    });
+
+    // 상세 화면의 '삭제': 비밀번호 창을 띄우고, 확인하면 DELETE 요청
+    deleteButton.addEventListener('click', function () {
+      const id = currentArticleId;
+      openPasswordDialog({
+        title: '글을 삭제할까요?',
+        description: '삭제한 글은 되돌릴 수 없어요. 글을 쓸 때 정한 비밀번호를 입력해 주세요.',
+        confirmText: '삭제하기',
+        onConfirm: async function (password) {
+          await deleteArticle(id, password);
+          showToast('글을 삭제했어요');
+          location.replace('#/'); // 뒤로가기로 지운 글에 다시 들어가지 않게 기록을 바꿔치기
+        }
+      });
+    });
+
+    // ---------------------------------------------------------------------
+    // 7. 라우터: 주소의 # 뒷부분을 보고 어떤 화면을 보여줄지 정해요.
+    //    스프링의 @GetMapping("/articles/{id}")가 주소에 맞는 메서드를 고르는 것과 같은 역할이에요.
+    //    # 뒤만 바뀌면 브라우저가 페이지를 새로 불러오지 않아서 한 화면 안에서 전환되고(SPA),
+    //    휴대폰의 뒤로가기 버튼도 자연스럽게 동작해요.
+    //
+    //    #/                 → 글 목록
+    //    #/write            → 글쓰기
+    //    #/articles/3       → 3번 글 상세
+    //    #/articles/3/edit  → 3번 글 수정
+    // ---------------------------------------------------------------------
+    function route() {
+      // 예: '#/articles/3/edit' → ['articles', '3', 'edit']
+      const parts = location.hash.replace('#', '').split('/').filter(function (part) {
+        return part !== '';
+      });
+
+      if (parts.length === 0) {
+        renderList();
+      } else if (parts[0] === 'write') {
+        renderWriteForm();
+      } else if (parts[0] === 'articles' && parts[1] && parts[2] === 'edit') {
+        renderEditForm(parts[1]);
+      } else if (parts[0] === 'articles' && parts[1]) {
+        renderDetail(parts[1]);
+      } else {
+        location.replace('#/'); // 모르는 주소면 목록으로
+      }
+    }
+
+    window.addEventListener('hashchange', route); // # 뒷부분이 바뀔 때마다 route() 실행
+    route();                                      // 페이지를 처음 열었을 때도 한 번 실행
+  </script>
+</body>
+</html>

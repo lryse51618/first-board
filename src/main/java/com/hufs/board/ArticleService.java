@@ -16,7 +16,7 @@ public class ArticleService {
        this.articleRepository = articleRepository;
    }
 
-   //바깥에서 제목,내용,비번 이렇게 3개 받고..
+   //바깥에서 제목,내용,비번 이렇게 3개 받고.. 글 등록!!
     public Article create(String title, String content, String password) {
         // 새 Article 객체 만들고 받은 값 넣고
        Article article = new Article();
@@ -32,7 +32,35 @@ public class ArticleService {
     }
     //자 이제 글 조회 목록~메서드~~만들기
     public List<Article> findAll() {
-        return articleRepository.findAll();
+       return articleRepository.findAll();
+
     }
 
+    public Article findById(Long id) {
+       return articleRepository.findById(id).orElseThrow(); // 글이 있으면 꺼내주고 , 없으면 떤져라!!
+    }
+
+    //글 수정 메소드!!
+    public Article update(Long id, String title, String content, String password) {
+       Article article = articleRepository.findById(id).orElseThrow();
+
+       if (!article.getPassword().equals(password)) {
+           throw new RuntimeException("비밀번호가 틀렸습니다");
+       }
+
+       article.setTitle(title);
+       article.setContent(content);
+       return articleRepository.save(article);
+    }
+
+    public void delete(Long id, String password)//삭제는 바꿀 값이 없으니 필요한 2개만 입력받음.
+    {
+       Article article = articleRepository.findById(id).orElseThrow();
+
+         if(!article.getPassword().equals(password)){
+           throw new RuntimeException("비밀번호가 틀렸습니다");
+         }
+
+       articleRepository.delete(article);
+    }
 }
