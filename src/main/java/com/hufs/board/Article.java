@@ -4,10 +4,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import lombok.Getter;
+
 import java.time.LocalDateTime;
 
 
 @Entity
+@Getter
 public class Article {
 
     @Id //이 필드는 PK이다
@@ -37,23 +40,6 @@ public class Article {
     }
 
 
-    public String getTitle() {
-        return title;
-    }
 
-    public String getContent() {
-        return content;
-    }
 
-    public String getPassword() {
-        return password;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 }

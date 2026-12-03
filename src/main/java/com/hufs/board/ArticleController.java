@@ -1,5 +1,6 @@
 package com.hufs.board;
 
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,8 +16,8 @@ public class ArticleController {
 
 
     @PostMapping("/articles")
-    public ArticleResponse create(@RequestBody Article article) {
-        Article saved = articleService.create(article.getTitle(), article.getContent(), article.getPassword());
+    public ArticleResponse create(@RequestBody @Valid ArticleCreateRequest request) {
+        Article saved = articleService.create(request.getTitle(), request.getContent(), request.getPassword());
         return new ArticleResponse(saved.getId(), saved.getTitle(), saved.getContent(), saved.getCreatedAt().toString());
     }
 
@@ -38,14 +39,14 @@ public class ArticleController {
         }
 
     @PutMapping("/articles/{id}")
-    public ArticleResponse update(@PathVariable Long id, @RequestBody Article article) {
-        Article saved = articleService.update(id, article.getTitle(), article.getContent(), article.getPassword());
+    public ArticleResponse update(@PathVariable Long id, @RequestBody @Valid ArticleUpdateRequest request) {
+        Article saved = articleService.update(id, request.getTitle(), request.getContent(), request.getPassword());
         return new ArticleResponse(saved.getId(), saved.getTitle(), saved.getContent(), saved.getCreatedAt().toString());
     }
 
     @DeleteMapping("/articles/{id}")
-    public void delete(@PathVariable Long id, @RequestBody Article article) {
-        articleService.delete(id, article.getPassword());
+    public void delete(@PathVariable Long id, @RequestBody @Valid ArticleUpdateRequest request) {
+        articleService.delete(id, request.getPassword());
     }
     }
 
